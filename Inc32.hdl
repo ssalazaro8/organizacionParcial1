@@ -1,0 +1,20 @@
+// Inc32.hdl
+// Incrementador de 32 bits: out = in + 1
+// Se implementa reutilizando Add32, sumándole un bus constante 000...0001.
+
+CHIP Inc32 {
+    IN in[32];
+    OUT out[32];
+
+    PARTS:
+    Add32(a=in,
+          b[0]=true,  b[1]=false, b[2]=false, b[3]=false,
+          b[4]=false, b[5]=false, b[6]=false, b[7]=false,
+          b[8]=false, b[9]=false, b[10]=false, b[11]=false,
+          b[12]=false, b[13]=false, b[14]=false, b[15]=false,
+          b[16]=false, b[17]=false, b[18]=false, b[19]=false,
+          b[20]=false, b[21]=false, b[22]=false, b[23]=false,
+          b[24]=false, b[25]=false, b[26]=false, b[27]=false,
+          b[28]=false, b[29]=false, b[30]=false, b[31]=false,
+          out=out);
+}

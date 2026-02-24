@@ -1,0 +1,163 @@
+// ALU323in.hdl
+// ALU de 32 bits con 3 entradas (X,Y,Z) para el equipo de 2 personas.
+// Entradas: x[32], y[32], z[32], op[3]
+// Salidas: out[32], zr (out==0), ng (out negativo), ov (overflow aritmético)
+// Arquitectura (estilo Nand2Tetris):
+// 1) Pre-condicionamiento: NOT + INC para construir negativos.
+// 2) Procesamiento: varias operaciones calculadas en paralelo.
+// 3) Selección: red de MUX según op.
+// 4) Flags: lógica combinacional para zr/ng/ov.
+
+CHIP ALU323in {
+    IN  x[32], y[32], z[32], op[3];
+    OUT out[32], zr, ng, ov;
+
+    PARTS:
+    // ---------- Helpers / Pre-condicionamiento ----------
+    // negY = -y (en complemento a dos) = ~y + 1
+    Not32(in=y, out=noty);
+    Inc32(in=noty, out=negY);
+
+    // negX = -x = ~x + 1
+    Not32(in=x, out=notx);
+    Inc32(in=notx, out=negX);
+
+    // decX = x - 1 = x + (0xFFFF_FFFF)
+    // Se construye -1 conectando todos los bits de b en true.
+    Add32(a=x,
+          b[0]=true,  b[1]=true,  b[2]=true,  b[3]=true,
+          b[4]=true,  b[5]=true,  b[6]=true,  b[7]=true,
+          b[8]=true,  b[9]=true,  b[10]=true, b[11]=true,
+          b[12]=true, b[13]=true, b[14]=true, b[15]=true,
+          b[16]=true, b[17]=true, b[18]=true, b[19]=true,
+          b[20]=true, b[21]=true, b[22]=true, b[23]=true,
+          b[24]=true, b[25]=true, b[26]=true, b[27]=true,
+          b[28]=true, b[29]=true, b[30]=true, b[31]=true,
+          out=decX);
+
+    // ---------- Etapa de Procesamiento: operaciones en paralelo ----------
+    // 000: sumXY = x + y
+    Add32(a=x, b=y, out=sumXY);
+
+    // 001: subXY = x - y = x + (-y)
+    Add32(a=x, b=negY, out=subXY);
+
+    // 010: xorXY = x XOR y
+    Xor32(a=x, b=y, out=xorXY);
+
+    // 011: incX = x + 1
+    Inc32(in=x, out=incX);
+
+    // 101: sumXYZ = (x + y) + z
+    Add32(a=sumXY, b=z, out=sumXYZ);
+
+    // 110: zMinusXPlusY = (z - x) + y
+    // Primero: zMinusX = z - x = z + (-x)
+    Add32(a=z, b=negX, out=zMinusX);
+    // Luego: (z - x) + y
+    Add32(a=zMinusX, b=y, out=zMinusXPlusY);
+
+    // 111: zeroBus = 0 (x XOR x = 0)
+    Xor32(a=x, b=x, out=zeroBus);
+
+    // ---------- Etapa de Selección (Muxing) ----------
+    // Idea: dividir op[2] como selector de "grupo" (g0 vs g1)
+    // y op[1:0] como selector dentro del grupo.
+    //
+    // Grupo g0 (cuando op[2]=0):
+    //   sel=00 -> sumXY
+    //   sel=01 -> subXY
+    //   sel=10 -> xorXY
+    //   sel=11 -> incX
+    Mux4Way32(a=sumXY, b=subXY, c=xorXY, d=incX,
+              sel[0]=op[0], sel[1]=op[1], out=g0);
+
+    // Grupo g1 (cuando op[2]=1):
+    //   sel=00 -> decX
+    //   sel=01 -> sumXYZ
+    //   sel=10 -> zMinusXPlusY
+    //   sel=11 -> zeroBus
+    Mux4Way32(a=decX, b=sumXYZ, c=zMinusXPlusY, d=zeroBus,
+              sel[0]=op[0], sel[1]=op[1], out=g1);
+
+    // Selección final con op[2]
+    Mux32(a=g0, b=g1, sel=op[2], out=out);
+
+    // ---------- Flags ----------
+    // zr = 1 si out == 0 (Zero32 ya devuelve 1 cuando todos los bits son 0)
+    Zero32(in=out, out=zr);
+
+    // ng = bit de signo (MSB) en complemento a dos. Si out[31]=1 => negativo.
+    // Tu implementación usa And con true (equivale a cablear directo).
+    And(a=out[31], b=true, out=ng);
+
+    // ---------- Overflow (ov) ----------
+    // Overflow para suma/resta con signo:
+    // - Suma: si x y y tienen el mismo signo y el resultado cambia de signo.
+    // - Resta: si x y y tienen distinto signo y el resultado cambia respecto a x.
+    //
+    // OJO: este ov lo calculas para varias operaciones y luego lo "seleccionas"
+    // dependiendo del op.
+
+    // ov_sumXY: overflow de x + y
+    Xor(a=x[31], b=y[31], out=xyDiff);          // 1 si signos distintos
+    Not(in=xyDiff, out=xySame);                // 1 si signos iguales
+    Xor(a=sumXY[31], b=x[31], out=sumDiffX);   // 1 si resultado cambió vs x
+    And(a=xySame, b=sumDiffX, out=ov_sumXY);
+
+    // ov_subXY: overflow de x - y  (x + (-y))
+    Xor(a=x[31], b=y[31], out=xySubDiff);      // para resta: overflow cuando signos difieren
+    Xor(a=subXY[31], b=x[31], out=subDiffX);   // resultado cambia respecto a x
+    And(a=xySubDiff, b=subDiffX, out=ov_subXY);
+
+    // ov_sumXYZ: overflow de (x+y)+z
+    // Se hace en dos etapas: overflow del (x+y) y overflow al sumar z.
+    Xor(a=sumXY[31], b=z[31], out=abzDiff);
+    Not(in=abzDiff, out=abzSame);
+    Xor(a=sumXYZ[31], b=sumXY[31], out=sumXYZDiff);
+    And(a=abzSame, b=sumXYZDiff, out=ov_sumXYZ_2);
+    Or(a=ov_sumXY, b=ov_sumXYZ_2, out=ov_sumXYZ);
+
+    // ov_zMinusX: overflow de z - x
+    Xor(a=z[31], b=x[31], out=zxDiff);
+    Xor(a=zMinusX[31], b=z[31], out=zmxDiffZ);
+    And(a=zxDiff, b=zmxDiffZ, out=ov_zMinusX);
+
+    // ov_zMinusXPlusY: overflow de (z-x)+y
+    Xor(a=zMinusX[31], b=y[31], out=zyDiff);
+    Not(in=zyDiff, out=zySame);
+    Xor(a=zMinusXPlusY[31], b=zMinusX[31], out=zmxyDiff);
+    And(a=zySame, b=zmxyDiff, out=ov_zMinusXPlusY_2);
+    Or(a=ov_zMinusX, b=ov_zMinusXPlusY_2, out=ov_zMinusXPlusY);
+
+    // ---------- Selección final del ov según op ----------
+    // Aquí armas ov en dos niveles, igual que el out:
+    // - ov_g0 para operaciones del grupo g0
+    // - ov_g1 para operaciones del grupo g1
+    // - y luego Mux final con op[2]
+
+    // Grupo g0:
+    //   op[1:0]=00 -> ov_sumXY
+    //   op[1:0]=01 -> ov_subXY
+    //   op[1:0]=10 -> 0 (XOR no overflow)
+    //   op[1:0]=11 -> 0 (INC normalmente no se evalúa como overflow aquí)
+    Mux(a=ov_sumXY, b=ov_subXY, sel=op[0], out=ov00_01);
+    And(a=false, b=false, out=ov10);  // constante 0
+    And(a=false, b=false, out=ov11);  // constante 0
+    Mux(a=ov10, b=ov11, sel=op[0], out=ov10_11);
+    Mux(a=ov00_01, b=ov10_11, sel=op[1], out=ov_g0);
+
+    // Grupo g1:
+    //   op[1:0]=00 -> 0 (DEC no se marca overflow aquí)
+    //   op[1:0]=01 -> ov_sumXYZ
+    //   op[1:0]=10 -> ov_zMinusXPlusY
+    //   op[1:0]=11 -> 0 (zero)
+    And(a=false, b=false, out=ov100); // constante 0
+    And(a=false, b=false, out=ov111); // constante 0
+    Mux(a=ov100, b=ov_sumXYZ, sel=op[0], out=ov100_101);
+    Mux(a=ov_zMinusXPlusY, b=ov111, sel=op[0], out=ov110_111);
+    Mux(a=ov100_101, b=ov110_111, sel=op[1], out=ov_g1);
+
+    // Mux final para ov usando op[2]
+    Mux(a=ov_g0, b=ov_g1, sel=op[2], out=ov);
+}

@@ -1,0 +1,52 @@
+// Zero32.hdl
+// Detector de cero para bus de 32 bits.
+// out = 1 si TODOS los bits de in son 0.
+// Estrategia:
+// 1) Hacer OR acumulado de todos los bits => any1 (1 si existe algún 1)
+// 2) out = NOT(any1)
+
+CHIP Zero32 {
+    IN in[32];
+    OUT out;
+
+    PARTS:
+    // OR acumulado bits 0..15
+    Or(a=in[0], b=in[1], out=o01);
+    Or(a=o01, b=in[2], out=o012);
+    Or(a=o012, b=in[3], out=o0123);
+    Or(a=o0123, b=in[4], out=o01234);
+    Or(a=o01234, b=in[5], out=o012345);
+    Or(a=o012345, b=in[6], out=o0123456);
+    Or(a=o0123456, b=in[7], out=o01234567);
+    Or(a=o01234567, b=in[8], out=o012345678);
+    Or(a=o012345678, b=in[9], out=o0123456789);
+    Or(a=o0123456789, b=in[10], out=o0123456789A);
+    Or(a=o0123456789A, b=in[11], out=o0123456789AB);
+    Or(a=o0123456789AB, b=in[12], out=o0123456789ABC);
+    Or(a=o0123456789ABC, b=in[13], out=o0123456789ABCD);
+    Or(a=o0123456789ABCD, b=in[14], out=o0123456789ABCDE);
+    Or(a=o0123456789ABCDE, b=in[15], out=o0_15);
+
+    // OR acumulado bits 16..31
+    Or(a=in[16], b=in[17], out=o1617);
+    Or(a=o1617, b=in[18], out=o1618);
+    Or(a=o1618, b=in[19], out=o1619);
+    Or(a=o1619, b=in[20], out=o1620);
+    Or(a=o1620, b=in[21], out=o1621);
+    Or(a=o1621, b=in[22], out=o1622);
+    Or(a=o1622, b=in[23], out=o1623);
+    Or(a=o1623, b=in[24], out=o1624);
+    Or(a=o1624, b=in[25], out=o1625);
+    Or(a=o1625, b=in[26], out=o1626);
+    Or(a=o1626, b=in[27], out=o1627);
+    Or(a=o1627, b=in[28], out=o1628);
+    Or(a=o1628, b=in[29], out=o1629);
+    Or(a=o1629, b=in[30], out=o1630);
+    Or(a=o1630, b=in[31], out=o16_31);
+
+    // any1 = OR(total)
+    Or(a=o0_15, b=o16_31, out=any1);
+
+    // out = NOT(any1) => 1 cuando no hay ningún 1 => todo es 0
+    Not(in=any1, out=out);
+}

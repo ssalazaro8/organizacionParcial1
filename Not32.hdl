@@ -1,0 +1,41 @@
+// Not32.hdl
+// Negación bit a bit de 32 bits: out[i] = NOT in[i]
+
+CHIP Not32 {
+    IN in[32];
+    OUT out[32];
+
+    PARTS:
+    Not(in=in[0], out=out[0]);
+    Not(in=in[1], out=out[1]);
+    Not(in=in[2], out=out[2]);
+    Not(in=in[3], out=out[3]);
+    Not(in=in[4], out=out[4]);
+    Not(in=in[5], out=out[5]);
+    Not(in=in[6], out=out[6]);
+    Not(in=in[7], out=out[7]);
+    Not(in=in[8], out=out[8]);
+    Not(in=in[9], out=out[9]);
+    Not(in=in[10], out=out[10]);
+    Not(in=in[11], out=out[11]);
+    Not(in=in[12], out=out[12]);
+    Not(in=in[13], out=out[13]);
+    Not(in=in[14], out=out[14]);
+    Not(in=in[15], out=out[15]);
+    Not(in=in[16], out=out[16]);
+    Not(in=in[17], out=out[17]);
+    Not(in=in[18], out=out[18]);
+    Not(in=in[19], out=out[19]);
+    Not(in=in[20], out=out[20]);
+    Not(in=in[21], out=out[21]);
+    Not(in=in[22], out=out[22]);
+    Not(in=in[23], out=out[23]);
+    Not(in=in[24], out=out[24]);
+    Not(in=in[25], out=out[25]);
+    Not(in=in[26], out=out[26]);
+    Not(in=in[27], out=out[27]);
+    Not(in=in[28], out=out[28]);
+    Not(in=in[29], out=out[29]);
+    Not(in=in[30], out=out[30]);
+    Not(in=in[31], out=out[31]);
+}

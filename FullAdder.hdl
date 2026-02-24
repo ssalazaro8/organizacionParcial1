@@ -1,0 +1,20 @@
+// FullAdder.hdl
+// Sumador completo de 1 bit.
+// Calcula: sum = a XOR b XOR c
+// carry = (a&b) OR (c&(a XOR b))
+// Implementación clásica usando 2 HalfAdders + OR.
+
+CHIP FullAdder {
+    IN a, b, c;
+    OUT sum, carry;
+
+    PARTS:
+    // Primer medio sumador: suma a y b
+    HalfAdder(a=a, b=b, sum=s1, carry=c1);
+
+    // Segundo medio sumador: suma s1 con el carry-in c
+    HalfAdder(a=s1, b=c, sum=sum, carry=c2);
+
+    // El carry final es la OR de los dos carries parciales
+    Or(a=c1, b=c2, out=carry);
+}
